@@ -10,7 +10,8 @@
     "format": "prettier --write .",
     "deploy:api": "wrangler deploy",
     "predev": "node scripts/ocr.mjs",
-    "prebuild": "node scripts/ocr.mjs"
+    "prebuild": "node scripts/ocr.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "type": "module",
   "dependencies": {
