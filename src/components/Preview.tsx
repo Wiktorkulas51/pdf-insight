@@ -14,6 +14,24 @@ export function Preview({
   page: number;
   setPage: React.Dispatch<React.SetStateAction<number>>;
 }) {
+  const [revision, resize] = useState(0);
+  useEffect(() => {
+    const el = canvas.current;
+    if (!el) return;
+    let width = el.clientWidth;
+    let timer: number | undefined;
+    const observer = new ResizeObserver(() => {
+      if (el.hidden || el.clientWidth === width) return;
+      width = el.clientWidth;
+      clearTimeout(timer);
+      timer = window.setTimeout(() => resize((n) => n + 1), 140);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+  }, []);
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [failedPage, setFailed] = useState<number>();
   const failed = failedPage === 0 || failedPage === page;
@@ -50,7 +68,7 @@ export function Preview({
       const base = p.getViewport({ scale: 1 });
       const scale = Math.min(
         1800 / Math.max(base.width, base.height),
-        (el.clientWidth * Math.max(1.5, devicePixelRatio)) / base.width,
+        (el.clientWidth * Math.max(2, devicePixelRatio)) / base.width,
       );
       const viewport = p.getViewport({ scale });
       el.width = viewport.width;
@@ -71,7 +89,7 @@ export function Preview({
       stopped = true;
       cancel();
     };
-  }, [page, pdf]);
+  }, [page, pdf, revision]);
   function open() {
     const url = URL.createObjectURL(
       new Blob([file], { type: "application/pdf" }),

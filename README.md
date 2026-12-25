@@ -4,6 +4,8 @@
 
 Przeciągnij PDF albo kliknij **Wypróbuj na przykładzie**. Porównaj podsumowanie z oryginałem, sprawdź kwoty i daty w zakładce **Dane**, pobierz JSON. Przykład to [fikcyjna oferta](public/oferta.pdf) analizowana na żywo.
 
+![Wgrywanie PDF i przykład do analizy](docs/home.png)
+
 ![Wynik analizy z podglądem oryginalnej oferty](docs/example.png)
 
 ## Od pliku do JSON
@@ -13,6 +15,12 @@ Przeciągnij PDF albo kliknij **Wypróbuj na przykładzie**. Porównaj podsumowa
 3. **[Cloudflare Worker](worker/index.ts).** Przeglądarka wysyła tekst, nazwę pliku, rozmiar i liczbę stron. Do Gemma 4 przez Workers AI trafia tekst. Natywne powiązanie `AI` uwierzytelnia wywołanie bez klucza API w kodzie. Worker nie zapisuje treści w bazie ani w logach aplikacji.
 4. **[Analiza](worker/analyze.ts).** Powyżej 45 000 znaków części są analizowane równolegle. Kolejne wywołanie scala wyniki w kolejności dokumentu. Tekst jest serializowany jako dane użytkownika oddzielnie od instrukcji systemowych. Model nie ma narzędzi. Nazwę i liczbę stron dopisuje backend z metadanych.
 5. **[Wspólny schemat Zod](src/lib/schema.ts).** Błędny JSON lub naruszenie schematu wywołuje jedną dodatkową próbę na danym etapie. Po drugiej porażce API zwraca błąd. Frontend sprawdza wynik ponownie przed wyświetleniem. Podgląd, kopiowanie i pobieranie korzystają z tej samej serializacji.
+
+## Sprawdzanie źródeł
+
+W zakładce **Dane** wybierz numer strony obok kwoty lub daty. Aplikacja wyszukuje zapis wartości w tekście stron w przeglądarce. Nie pyta modelu o numery stron. Pokazuje do czterech dopasowań. Zgodność zapisu nie przesądza o zgodności kontekstu, zwłaszcza gdy ta sama kwota pojawia się kilka razy. Linków może zabraknąć przy nietypowym formacie lub błędzie OCR. Historia nie zawiera pliku ani indeksu stron.
+
+Podgląd korzysta z jednej instancji dokumentu PDF.js podczas zmiany stron. Zmiana strony anuluje poprzednie renderowanie. Zakładki obsługują strzałki oraz Home i End. Przełącznik w stopce pozwala wyłączyć zapisywanie następnych wyników. Preferencja pozostaje po przeładowaniu strony.
 
 ## Uruchomienie lokalne
 
@@ -36,9 +44,11 @@ npx playwright install chromium
 npm run smoke
 ```
 
-Testy Vitest działają bez sieci. Opcjonalny [test Playwright](scripts/smoke.mjs) wykonuje prawdziwą analizę przykładu na publicznym demo, sprawdza limit 30 sekund, szerokość 360 px, błędny plik, eksport i historię po odświeżeniu. Adres można zmienić przez `DEMO_URL`. Zainstalowany Chrome można wybrać przez `CHROME_CHANNEL=chrome`.
+Testy Vitest działają bez sieci. Przy uruchomionym lokalnie frontendzie polecenie `npm run test:preview` tworzy 12-stronicowy PDF w Chromium, podstawia odpowiedź API i sprawdza nawigację, odnośnik do kwoty, fokus, liczbę workerów i odczytów pliku. Test nie wywołuje AI.
 
-W pomiarach w Chrome na publicznym demo 25.12.2026 przykładowa oferta zajęła 8,0 s, a 12-stronicowa umowa ze skanem 12,5 s od wskazania pliku do wyniku. To pojedyncze pomiary. Szybkość zależy od sieci, urządzenia, obciążenia AI i liczby stron.
+Opcjonalny [test Playwright](scripts/smoke.mjs) wykonuje prawdziwą analizę przykładu na publicznym demo, sprawdza limit 30 sekund, szerokość 360 px, błędny plik, eksport i historię po odświeżeniu. Adres można zmienić przez `DEMO_URL`. Zainstalowany Chrome można wybrać przez `CHROME_CHANNEL=chrome`.
+
+W pomiarach w Chrome na publicznym demo 25.12.2026 przykładowa oferta zajęła 9,1 s, a 12-stronicowa umowa ze skanem 17,8 s od wskazania pliku do wyniku. To pojedyncze pomiary. Szybkość zależy od sieci, urządzenia, obciążenia AI i liczby stron.
 
 [Workflow Pages](.github/workflows/pages.yml) wykonuje lint, testy i build, a następnie publikuje artefakt z main. Backend wdraża się osobno poleceniem `npm run deploy:api` po zalogowaniu do Cloudflare. Przy własnym wdrożeniu zmień `ORIGIN` w [wrangler.jsonc](wrangler.jsonc) na adres bez ścieżki, ustaw właściwy URL workera w workflow i dopasuj `base` w konfiguracji Vite. W ustawieniach Pages wybierz GitHub Actions.
 
@@ -48,4 +58,4 @@ W pomiarach w Chrome na publicznym demo 25.12.2026 przykładowa oferta zajęła 
 - OCR obejmuje do sześciu stron bez warstwy tekstowej, języki polski i angielski. Tekst w obrazach na stronach z innym tekstem może zostać pominięty. Widok ostrzega o stronach bez odczytu. Układ tabel, pieczęcie i słaba jakość skanu mogą zaburzyć wynik.
 - Model wybiera istotne informacje. Walidacja struktury nie gwarantuje prawdziwości, liczby zdań ani odporności na każdą instrukcję wewnątrz PDF. Sprawdź wartości z oryginałem.
 - CORS dopuszcza domenę demo. Limit wynosi 5 żądań na minutę na IP w danej lokalizacji Cloudflare. CORS nie zastępuje uwierzytelniania. Po wyczerpaniu dostępnej puli AI usługa może być czasowo niedostępna.
-- Ostatnie pięć wyników z nazwami plików trafia do localStorage. Usuń je w Historii, zwłaszcza na wspólnym urządzeniu. Plik PDF nie jest zapisywany w historii. Nie przesyłaj dokumentów, których treści nie możesz udostępnić dostawcy AI.
+- Przy włączonej historii ostatnie pięć wyników z nazwami plików trafia do localStorage. Usuń je w Historii, zwłaszcza na wspólnym urządzeniu. Plik PDF nie jest zapisywany w historii. Nie przesyłaj dokumentów, których treści nie możesz udostępnić dostawcy AI.

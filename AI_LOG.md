@@ -21,3 +21,12 @@ Skróty poleceń roboczych i fragmenty faktycznego promptu modelu. Pełny prompt
 - Pierwsze uruchomienie z OCR na publicznym demo zajęło 32,5 s. Zmniejszono rozdzielczość rasteryzacji, ograniczono pobieranie drugiego modelu językowego i skrócono odpowiedź AI.
 - Pierwszy test historii wskazywał jednocześnie przycisk i ukryty nagłówek. Zmieniono selektor Playwright na rolę przycisku i sprawdzono ponowne otwarcie wyniku po przeładowaniu strony.
   Po zmianach odczyt 12 stron wraz z OCR i analizą w Chrome trwał 12,5 s. Zmienność usługi AI nie pozwala przypisać całej poprawy zmianom kodu.
+
+## Drugi przegląd produktu
+
+Gemini 4 Neon przetestował w Chrome wcześniejszą wersję z podstawionym API. Drugi worker Neon poprawił obsługę obróconych stron, uszkodzonych dokumentów i anulowania OCR. GPT-6.2 Sol sprawdził walidację, limity, brakujące odpowiedzi modelu i łączenie długich tekstów. Codex odpowiadał za interfejs, przypisanie wartości do stron, integrację i weryfikację.
+
+- Wcześniejszy podgląd ponownie otwierał plik po zmianie strony. Neon zaobserwował pięć nowych workerów w pięciu przejściach. Po rozdzieleniu otwierania pliku od renderowania strony test na syntetycznym dokumencie wykazał zero dodatkowych odczytów i workerów przy siedmiu przejściach.
+- Niepoprawny zapis jednego wyniku blokował całą historię. Teraz każdy wpis jest walidowany oddzielnie. Przy zapisie aplikacja ponownie odczytuje listę oraz synchronizuje zmiany między kartami.
+- Pierwsza wersja wyszukiwarki zbyt szeroko wykluczała liczby poprzedzone inną liczbą. Test z numerem strony obok pięciocyfrowej kwoty ujawnił błąd. Ograniczono warunek do przypadków, w których liczba może być końcową grupą tysięcy.
+- Testy jednostkowe wykrywają niepełne odpowiedzi AI, uszkodzone strony, przypadki przerwania OCR i rozcięcia par znaków Unicode. Dostępność usługi oraz jakość podsumowania wymagają osobnej weryfikacji na żywo.
