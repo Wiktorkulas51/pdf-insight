@@ -431,7 +431,7 @@ aside {
 }
 article {
   max-width: 850px;
-  margin: auto;
+  margin: 0 auto;
   width: 100%;
   line-height: 1.72;
 }

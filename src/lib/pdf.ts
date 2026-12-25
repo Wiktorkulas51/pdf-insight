@@ -423,7 +423,10 @@ export async function readPdf(
         if (!pageText && onScan && ocrPages.length + emptyPages.length < 6) {
           onScan(pageNumber);
           try {
-            scanner ??= await (await import("./ocr")).scanner();
+            // Avoid downloading a second language model when previous pages establish Polish.
+            scanner ??= await (
+              await import("./ocr")
+            ).scanner(/[ąćęłńóśźż]/iu.test(sections.slice(0, 3).join("")));
             assertNotAborted(signal);
             pageText = await scanner.read(page);
             if (pageText) ocrPages.push(pageNumber);

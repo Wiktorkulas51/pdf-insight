@@ -145,7 +145,10 @@ function App() {
               <p>{error || file?.name}</p>
               <div className="actions">
                 {error && (
-                  <button className="primary" onClick={() => start(file)}>
+                  <button
+                    className="primary"
+                    onClick={() => (file ? start(file) : choose())}
+                  >
                     Spróbuj ponownie
                   </button>
                 )}
@@ -172,7 +175,10 @@ function App() {
                   setDrag(false);
                   const files = e.dataTransfer.files;
                   if (files.length === 1) void start(files[0]);
-                  else setError("Wybierz jeden dokument PDF.");
+                  else {
+                    setFile(undefined);
+                    setError("Wybierz jeden dokument PDF.");
+                  }
                 }}
                 onClick={choose}
               >
@@ -203,8 +209,8 @@ function App() {
               </section>
               <div className="privacy">
                 <LockKeyhole />
-                Tekst i nazwa pliku trafią do Cloudflare Workers AI. PDF zostaje
-                na urządzeniu.
+                Tekst analizuje Cloudflare Workers AI. Wyniki zapisują się w tej
+                przeglądarce.
               </div>
               <button className="sample" onClick={() => start()}>
                 <span className="fileIcon">
