@@ -10,19 +10,20 @@ Od rozpoczęcia sesji do zakończenia testów ostatniej wersji aplikacji minęł
 
 **Moje decyzje.** Powierzyłem koordynatorowi architekturę i UI/UX. Do pierwszej implementacji wybrałem Gemini Helium. Po uruchomieniu demo zleciłem osobny przegląd przypadków brzegowych i wydajności modelom Neon i Sol. Zależało mi na minimalistycznym interfejsie. Wskazałem do poprawy logo, reakcje na kursor i tło. Po pierwszej iteracji poprosiłem o rzeczywisty shader.
 
-**Decyzje koordynatora.** Codex (GPT-6.3 Astra w T3 Code) wydzielił moduły, ustalił kontrakt danych i połączył wyniki. Wybrał lokalny OCR i Cloudflare Workers AI, zaimplementował interfejs, backend i wdrożenie. Dodał też odnośniki z wartości do stron PDF. Numery stron wynikają z wyszukiwania w odczytanym tekście. Model ich nie generuje.
+**Koordynator: GPT-6.3 Astra (Codex w T3 Code).** Wydzielił moduły, ustalił kontrakt danych i połączył wyniki. Wybrał lokalny OCR i Cloudflare Workers AI, zaimplementował interfejs, backend i wdrożenie. Dodał też odnośniki z wartości do stron PDF. Numery stron wynikają z wyszukiwania w odczytanym tekście. Model ich nie generuje.
 
-## Pięć zadań dla workerów
+## Koordynator i pięć zadań dla workerów
 
-Czasy uruchomień według T3, 25 grudnia 2026 r., strefa Europe/Warsaw. Pierwsze dwa zadania miały osobne pliki i wspólny kontrakt. W drugiej rundzie osobny worker sprawdzał publiczną wersję bez edycji kodu.
+Czasy według T3, 25 grudnia 2026 r., strefa Europe/Warsaw. Pierwsze dwa zadania workerów miały osobne pliki i wspólny kontrakt. W drugiej rundzie osobny worker sprawdzał publiczną wersję bez edycji kodu.
 
-| Model         | Godziny pracy                                  | Zakres i sposób sprawdzenia                                                                                             |
-| ------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Gemini Helium | 14:38:04 do 14:39:14                           | Schemat Zod dla modelu i aplikacji, testy Vitest.                                                                       |
-| Gemini Helium | 14:38:13 do 14:41:50                           | Odczyt PDF.js, układ tabel, walidacja pliku i testy.                                                                    |
-| Gemini 4 Neon | 14:55:44 do 15:05:26                           | Obrócone i uszkodzone strony, obsługa przerwania OCR, testy syntetyczne.                                                |
-| GPT-6.2 Sol   | 14:55:49 do 14:58:26                           | Limity API, kody ISO, niepełne odpowiedzi i dzielenie długiego tekstu. Testy z podstawionymi odpowiedziami AI.          |
-| Gemini 4 Neon | 14:55:58 do 15:00:59 oraz 15:01:13 do 15:04:01 | Chrome i Playwright. Sprawdzenie wydajności podglądu, historii w dwóch kartach, fokusu i błędów przy szerokości 360 px. |
+| Rola            | Model                     | Godziny pracy                                  | Zakres i sposób sprawdzenia                                                                                             |
+| --------------- | ------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| **Koordynator** | **GPT-6.3 Astra (Codex)** | 14:37:05 do 15:16:51                           | Architektura, UI/UX, backend, OCR, tło WebGL, integracja, review wyników i wdrożenia.                                   |
+| Worker          | Gemini Helium             | 14:38:04 do 14:39:14                           | Schemat Zod dla modelu i aplikacji, testy Vitest.                                                                       |
+| Worker          | Gemini Helium             | 14:38:13 do 14:41:50                           | Odczyt PDF.js, układ tabel, walidacja pliku i testy.                                                                    |
+| Worker          | Gemini 4 Neon             | 14:55:44 do 15:05:26                           | Obrócone i uszkodzone strony, obsługa przerwania OCR, testy syntetyczne.                                                |
+| Worker          | GPT-6.2 Sol               | 14:55:49 do 14:58:26                           | Limity API, kody ISO, niepełne odpowiedzi i dzielenie długiego tekstu. Testy z podstawionymi odpowiedziami AI.          |
+| Worker          | Gemini 4 Neon             | 14:55:58 do 15:00:59 oraz 15:01:13 do 15:04:01 | Chrome i Playwright. Sprawdzenie wydajności podglądu, historii w dwóch kartach, fokusu i błędów przy szerokości 360 px. |
 
 ## Oś czasu
 
