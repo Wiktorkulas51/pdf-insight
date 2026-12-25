@@ -60,7 +60,7 @@ try {
     .locator("input[type=file]")
     .setInputFiles({ name: "report.pdf", mimeType: "application/pdf", buffer });
   await page.waitForFunction(
-    () => globalThis.document.querySelector("canvas")?.width > 400,
+    () => globalThis.document.querySelector("aside canvas")?.width > 400,
   );
   const reads = () => page.locator("html").getAttribute("data-reads");
   const initialWorkers = workers;
