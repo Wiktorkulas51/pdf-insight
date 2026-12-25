@@ -1,5 +1,11 @@
 /// <reference types="vite/client" />
 
+import {
+  stripControlChars,
+  assertNotAborted,
+  createAbortError,
+  raceWithAbort,
+} from "./reading";
 import type { PDFDocumentLoadingTask, PDFPageProxy } from "pdfjs-dist";
 
 export const MAX_FILE_SIZE_BYTES = 10_000_000;
@@ -8,11 +14,19 @@ export const MAX_TEXT_CHARS = 180_000;
 
 const PDF_HEADER_SCAN_LIMIT = 1024;
 const PDF_HEADER_BYTES = [0x25, 0x50, 0x44, 0x46, 0x2d] as const; // "%PDF-"
+const MAX_OCR_PAGES = 6;
 const ROW_Y_TOLERANCE_RATIO = 0.45;
 const WORD_GAP_RATIO = 0.15;
 const COLUMN_GAP_RATIO = 1.2;
 const PARAGRAPH_GAP_RATIO = 1.9;
 const DEFAULT_FONT_SIZE = 10;
+const INVISIBLE_CHARS_RE = /[\u200B-\u200D\uFEFF]/g;
+const POLISH_DIACRITICS_RE = /[ąćęłńóśźż]/iu;
+const ALLOWED_MIME_TYPES = new Set([
+  "",
+  "application/pdf",
+  "application/x-pdf",
+]);
 
 export interface ReadPdfResult {
   pages: number;
@@ -57,19 +71,24 @@ class PdfValidationError extends Error {
 }
 
 export function validateFile(file: File): void {
-  const hasPdfExtension = file.name.toLowerCase().endsWith(".pdf");
-  const hasValidMime = file.type === "" || file.type === "application/pdf";
+  if (file.name.trim().length > 512)
+    throw new PdfValidationError(
+      "Nazwa pliku jest za długa. Skróć ją do 512 znaków.",
+    );
+  const hasPdfExtension = file.name.trim().toLowerCase().endsWith(".pdf");
+  const normalizedMime = file.type.split(";")[0]?.trim().toLowerCase() ?? "";
+  const hasValidMime = ALLOWED_MIME_TYPES.has(normalizedMime);
 
   if (!hasPdfExtension || !hasValidMime) {
-    throw new Error("Obsługiwane są wyłącznie pliki PDF (.pdf).");
+    throw new PdfValidationError("Obsługiwane są wyłącznie pliki PDF (.pdf).");
   }
 
-  if (file.size <= 0) {
-    throw new Error("Wybrany plik PDF jest pusty.");
+  if (!Number.isFinite(file.size) || file.size <= 0) {
+    throw new PdfValidationError("Wybrany plik PDF jest pusty.");
   }
 
   if (file.size > MAX_FILE_SIZE_BYTES) {
-    throw new Error(
+    throw new PdfValidationError(
       "Plik PDF przekracza maksymalny rozmiar 10 000 000 bajtów.",
     );
   }
@@ -121,19 +140,6 @@ function hasPdfHeader(bytes: Uint8Array): boolean {
   }
 
   return false;
-}
-
-function createAbortError(signal: AbortSignal): Error {
-  if (signal.reason instanceof Error && signal.reason.name === "AbortError") {
-    return signal.reason;
-  }
-  return new DOMException("Odczyt pliku PDF został przerwany.", "AbortError");
-}
-
-function assertNotAborted(signal: AbortSignal): void {
-  if (signal.aborted) {
-    throw createAbortError(signal);
-  }
 }
 
 function getErrorName(error: unknown): string | undefined {
@@ -194,9 +200,56 @@ function getFiniteNumber(
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
-function toPositionedItem(item: TextItemLike): PositionedItem | null {
-  const cleaned = item.str.replaceAll("\u0000", "");
-  if (cleaned.trim().length === 0) {
+type ViewportTransform = readonly [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+];
+
+function getViewportTransform(page: PDFPageProxy): ViewportTransform | null {
+  try {
+    const raw = page.getViewport({ scale: 1 }).transform;
+    if (!Array.isArray(raw) || raw.length < 6) {
+      return null;
+    }
+    const a = raw[0];
+    const b = raw[1];
+    const c = raw[2];
+    const d = raw[3];
+    const e = raw[4];
+    const f = raw[5];
+    if (
+      typeof a !== "number" ||
+      typeof b !== "number" ||
+      typeof c !== "number" ||
+      typeof d !== "number" ||
+      typeof e !== "number" ||
+      typeof f !== "number" ||
+      !Number.isFinite(a) ||
+      !Number.isFinite(b) ||
+      !Number.isFinite(c) ||
+      !Number.isFinite(d) ||
+      !Number.isFinite(e) ||
+      !Number.isFinite(f) ||
+      a * d - b * c === 0
+    ) {
+      return null;
+    }
+    return [a, b, c, d, e, f];
+  } catch {
+    return null;
+  }
+}
+
+function toPositionedItem(
+  item: TextItemLike,
+  viewportTransform: ViewportTransform | null,
+): PositionedItem | null {
+  const cleaned = stripControlChars(item.str);
+  if (cleaned.replace(INVISIBLE_CHARS_RE, "").trim().length === 0) {
     return null;
   }
 
@@ -207,8 +260,17 @@ function toPositionedItem(item: TextItemLike): PositionedItem | null {
   const scaleB = getFiniteNumber(transform, 1, 0);
   const scaleC = getFiniteNumber(transform, 2, 0);
   const scaleD = getFiniteNumber(transform, 3, 0);
-  const x = getFiniteNumber(transform, 4, 0);
-  const y = getFiniteNumber(transform, 5, 0);
+  const rawX = getFiniteNumber(transform, 4, 0);
+  const rawY = getFiniteNumber(transform, 5, 0);
+
+  // Project PDF user space into upright viewport coordinates so /Rotate 90/180/270 pages keep rows intact.
+  let x = rawX;
+  let y = rawY;
+  if (viewportTransform !== null) {
+    const [a, b, c, d, e, f] = viewportTransform;
+    x = a * rawX + c * rawY + e;
+    y = -(b * rawX + d * rawY + f);
+  }
 
   const verticalScale = Math.hypot(scaleC, scaleD);
   const horizontalScale = Math.hypot(scaleA, scaleB);
@@ -247,7 +309,8 @@ function joinRowItems(items: readonly PositionedItem[]): string {
   }
 
   let line = first.text.trimStart();
-  let previous = first;
+  let previousFontSize = first.fontSize;
+  let previousRight = first.x + first.width;
 
   for (let i = 1; i < sorted.length; i += 1) {
     const current = sorted[i];
@@ -255,8 +318,8 @@ function joinRowItems(items: readonly PositionedItem[]): string {
       continue;
     }
 
-    const gap = current.x - (previous.x + previous.width);
-    const refFontSize = Math.max(previous.fontSize, current.fontSize, 1);
+    const gap = current.x - previousRight;
+    const refFontSize = Math.max(previousFontSize, current.fontSize, 1);
 
     if (gap >= refFontSize * COLUMN_GAP_RATIO) {
       line = `${line.trimEnd()}\t${current.text.trimStart()}`;
@@ -274,19 +337,23 @@ function joinRowItems(items: readonly PositionedItem[]): string {
       }
     }
 
-    previous = current;
+    previousFontSize = current.fontSize;
+    previousRight = Math.max(previousRight, current.x + current.width);
   }
 
   return line.trimEnd();
 }
 
-function extractPageText(items: readonly TextContentItem[]): string {
+function extractPageText(
+  items: readonly TextContentItem[],
+  viewportTransform: ViewportTransform | null = null,
+): string {
   const positioned: PositionedItem[] = [];
   for (const item of items) {
     if (!isTextItem(item)) {
       continue;
     }
-    const converted = toPositionedItem(item);
+    const converted = toPositionedItem(item, viewportTransform);
     if (converted !== null) {
       positioned.push(converted);
     }
@@ -362,37 +429,55 @@ export async function readPdf(
   onScan?: (page: number) => void,
 ): Promise<ReadPdfResult> {
   let scanner: Awaited<ReturnType<typeof import("./ocr").scanner>> | undefined;
-  const ocrPages: number[] = [];
-  validateFile(file);
-  assertNotAborted(signal);
-
-  const buffer = await file.arrayBuffer();
-  assertNotAborted(signal);
-
-  const bytes = new Uint8Array(buffer);
-  if (!hasPdfHeader(bytes)) {
-    throw new Error("Nieprawidłowy plik PDF: brak wymaganego nagłówka %PDF-.");
-  }
-
-  const pdfjs = await loadPdfjs();
-  assertNotAborted(signal);
-
   let loadingTask: PDFDocumentLoadingTask | null = null;
+  const ocrPages: number[] = [];
+
   const onAbort = (): void => {
     if (loadingTask !== null) {
       void loadingTask.destroy().catch(() => undefined);
+    }
+    if (scanner !== undefined) {
+      void scanner.close().catch(() => undefined);
     }
   };
 
   signal.addEventListener("abort", onAbort, { once: true });
 
   try {
+    assertNotAborted(signal);
+    validateFile(file);
+
+    const buffer = await raceWithAbort(file.arrayBuffer(), signal);
+    assertNotAborted(signal);
+
+    const bytes = new Uint8Array(buffer);
+    if (bytes.byteLength <= 0) {
+      throw new PdfValidationError("Wybrany plik PDF jest pusty.");
+    }
+    if (bytes.byteLength > MAX_FILE_SIZE_BYTES) {
+      throw new PdfValidationError(
+        "Plik PDF przekracza maksymalny rozmiar 10 000 000 bajtów.",
+      );
+    }
+    if (!hasPdfHeader(bytes)) {
+      throw new PdfValidationError(
+        "Nieprawidłowy plik PDF: brak wymaganego nagłówka %PDF-.",
+      );
+    }
+
+    const pdfjs = await raceWithAbort(loadPdfjs(), signal);
+    assertNotAborted(signal);
+
     loadingTask = pdfjs.getDocument({
       data: bytes,
       verbosity: pdfjs.VerbosityLevel.ERRORS,
     });
 
-    const document = await loadingTask.promise;
+    const document = await raceWithAbort(loadingTask.promise, signal, () => {
+      if (loadingTask !== null) {
+        void loadingTask.destroy().catch(() => undefined);
+      }
+    });
     assertNotAborted(signal);
 
     const totalPages = document.numPages;
@@ -409,37 +494,92 @@ export async function readPdf(
     const sections: string[] = [];
     const emptyPages: number[] = [];
     let totalChars = 0;
+    let damagedPages = 0;
+    let firstPageError: unknown = null;
+    let ocrAttempts = 0;
+    let ocrUnavailable = false;
 
     for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
       assertNotAborted(signal);
 
-      const page = await document.getPage(pageNumber);
+      let page: PDFPageProxy | null = null;
       let pageText = "";
+      let pageHadError = false;
+
       try {
+        page = await raceWithAbort(document.getPage(pageNumber), signal);
+      } catch (error: unknown) {
         assertNotAborted(signal);
-        const content = await page.getTextContent();
-        assertNotAborted(signal);
-        pageText = extractPageText(content.items);
-        if (!pageText && onScan && ocrPages.length + emptyPages.length < 6) {
-          onScan(pageNumber);
+        pageHadError = true;
+        firstPageError ??= error;
+      }
+
+      if (page !== null) {
+        try {
+          assertNotAborted(signal);
           try {
-            // Avoid downloading a second language model when previous pages establish Polish.
-            scanner ??= await (
-              await import("./ocr")
-            ).scanner(/[ąćęłńóśźż]/iu.test(sections.slice(0, 3).join("")));
+            const content = await raceWithAbort(page.getTextContent(), signal);
             assertNotAborted(signal);
-            pageText = await scanner.read(page);
-            if (pageText) ocrPages.push(pageNumber);
+            const viewportTransform = getViewportTransform(page);
+            pageText = extractPageText(content.items, viewportTransform);
+          } catch (error: unknown) {
+            assertNotAborted(signal);
+            pageHadError = true;
+            firstPageError ??= error;
+          }
+
+          if (
+            !pageText &&
+            onScan &&
+            !ocrUnavailable &&
+            ocrAttempts < MAX_OCR_PAGES
+          ) {
+            ocrAttempts += 1;
+            onScan(pageNumber);
+            assertNotAborted(signal);
+
+            if (!scanner) {
+              try {
+                const ocrModule = await raceWithAbort(import("./ocr"), signal);
+                assertNotAborted(signal);
+                // Avoid downloading a second language model when earlier pages establish Polish.
+                const isPolish = sections.some((section) =>
+                  POLISH_DIACRITICS_RE.test(section),
+                );
+                scanner = await ocrModule.scanner(isPolish, signal);
+              } catch {
+                assertNotAborted(signal);
+                ocrUnavailable = true;
+              }
+            }
+
+            if (scanner) {
+              try {
+                assertNotAborted(signal);
+                pageText = await scanner.read(page, signal);
+                assertNotAborted(signal);
+                if (pageText) {
+                  ocrPages.push(pageNumber);
+                }
+              } catch {
+                assertNotAborted(signal);
+              }
+            }
+          }
+        } finally {
+          try {
+            page.cleanup();
           } catch {
-            assertNotAborted(signal);
+            // Ignore cleanup errors on damaged pages.
           }
         }
-      } finally {
-        page.cleanup();
       }
 
       if (pageText.length === 0) {
         emptyPages.push(pageNumber);
+        if (pageHadError) {
+          damagedPages += 1;
+        }
       }
 
       const marker = `--- Strona ${pageNumber} ---`;
@@ -458,9 +598,13 @@ export async function readPdf(
       sections.push(section);
       totalChars = nextLength;
       onPage(pageNumber, totalPages);
+      assertNotAborted(signal);
     }
 
     if (emptyPages.length === totalPages) {
+      if (damagedPages === totalPages && firstPageError !== null) {
+        throw firstPageError;
+      }
       throw new PdfValidationError(
         "Plik PDF nie zawiera warstwy tekstowej (prawdopodobnie jest to skan). Nie udało się rozpoznać tekstu.",
       );
@@ -475,8 +619,10 @@ export async function readPdf(
   } catch (error: unknown) {
     throw mapPdfError(error, signal);
   } finally {
-    await scanner?.close();
     signal.removeEventListener("abort", onAbort);
+    if (scanner !== undefined) {
+      await scanner.close().catch(() => undefined);
+    }
     if (loadingTask !== null) {
       await loadingTask.destroy().catch(() => undefined);
     }
