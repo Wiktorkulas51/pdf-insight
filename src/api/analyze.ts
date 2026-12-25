@@ -1,8 +1,9 @@
+import { references } from "../lib/references";
 import { analysisSchema } from "../lib/schema";
 import { readPdf } from "../lib/pdf";
 export async function analyze(
   file: File,
-  status: (label: string) => void,
+  status: (label: string, ready?: boolean) => void,
   signal: AbortSignal,
 ) {
   const { pages, text, emptyPages, ocrPages } = await readPdf(
@@ -11,7 +12,7 @@ export async function analyze(
     signal,
     (n) => status("Rozpoznawanie tekstu na stronie " + n),
   );
-  status("Analizuję treść dokumentu");
+  status("Analizuję treść dokumentu", true);
   const url = import.meta.env.VITE_API_URL;
   if (!url) throw new Error("Brak konfiguracji API.");
   const res = await fetch(url, {
@@ -30,5 +31,11 @@ export async function analyze(
   const result = analysisSchema.safeParse(body);
   if (!result.success)
     throw new Error("Odpowiedź nie spełnia wymagań formatu JSON.");
-  return { analysis: result.data, emptyPages, ocrPages, created: Date.now() };
+  return {
+    refs: references(text, result.data),
+    analysis: result.data,
+    emptyPages,
+    ocrPages,
+    created: Date.now(),
+  };
 }

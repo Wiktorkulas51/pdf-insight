@@ -11,7 +11,8 @@
     "deploy:api": "wrangler deploy",
     "predev": "node scripts/ocr.mjs",
     "prebuild": "node scripts/ocr.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "test:preview": "node scripts/preview.mjs"
   },
   "type": "module",
   "dependencies": {

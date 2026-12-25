@@ -21,13 +21,15 @@ try {
   await page.getByRole("button", { name: "Wróć" }).click();
   const start = Date.now();
   await page.getByText("Wypróbuj na przykładzie").click();
-  await page.locator("article").waitFor({ timeout: 95000 });
+  await page.locator("article,.bad").first().waitFor({ timeout: 95000 });
+  if (await page.locator(".bad").count())
+    throw new Error(await page.locator(".busy").innerText());
   const elapsed = Date.now() - start;
   assert.equal(
     await page.locator("body").evaluate((body) => body.scrollWidth),
     360,
   );
-  await page.getByRole("button", { name: "JSON", exact: true }).click();
+  await page.getByRole("tab", { name: "JSON", exact: true }).click();
   const download = page.waitForEvent("download");
   await page.getByText("Pobierz JSON").click();
   const result = JSON.parse(

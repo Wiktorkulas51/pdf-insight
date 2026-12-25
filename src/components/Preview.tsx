@@ -1,39 +1,77 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import { loadPdfjs } from "../lib/pdf";
-export function Preview({ file, pages }: { file: File; pages: number }) {
-  const [page, setPage] = useState(1);
-  const [failed, setFailed] = useState(false);
+
+export function Preview({
+  file,
+  pages,
+  page,
+  setPage,
+}: {
+  file: File;
+  pages: number;
+  page: number;
+  setPage: React.Dispatch<React.SetStateAction<number>>;
+}) {
+  const [pdf, setPdf] = useState<PDFDocumentProxy>();
+  const [failedPage, setFailed] = useState<number>();
+  const failed = failedPage === 0 || failedPage === page;
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let stopped = false;
     let dispose = () => {};
-    async function draw() {
-      const pdf = await loadPdfjs();
-      const data = await file.arrayBuffer();
+    async function openFile() {
+      const [lib, data] = await Promise.all([loadPdfjs(), file.arrayBuffer()]);
       if (stopped) return;
-      const task = pdf.getDocument({ data });
+      const task = lib.getDocument({ data });
       dispose = () => {
-        void task.destroy();
+        void task.destroy().catch(() => undefined);
       };
-      const p = await (await task.promise).getPage(page);
-      if (stopped || !canvas.current) return;
-      const base = p.getViewport({ scale: 1 });
-      const viewport = p.getViewport({
-        scale: 1800 / Math.max(base.width, base.height),
-      });
-      canvas.current.width = viewport.width;
-      canvas.current.height = viewport.height;
-      await p.render({ canvas: canvas.current, viewport }).promise;
+      const doc = await task.promise;
+      if (!stopped) setPdf(doc);
     }
-    draw().catch(() => {
-      if (!stopped) setFailed(true);
+    openFile().catch(() => {
+      if (!stopped) setFailed(0);
     });
     return () => {
       stopped = true;
       dispose();
     };
-  }, [file, page]);
+  }, [file]);
+  useEffect(() => {
+    if (!pdf) return;
+    let stopped = false;
+    let cancel = () => {};
+    async function draw(doc: PDFDocumentProxy) {
+      const p = await doc.getPage(page);
+      const el = canvas.current;
+      if (stopped || !el) return;
+      const base = p.getViewport({ scale: 1 });
+      const scale = Math.min(
+        1800 / Math.max(base.width, base.height),
+        (el.clientWidth * Math.max(1.5, devicePixelRatio)) / base.width,
+      );
+      const viewport = p.getViewport({ scale });
+      el.width = viewport.width;
+      el.height = viewport.height;
+      const render = p.render({ canvas: el, viewport });
+      cancel = () => render.cancel();
+      try {
+        await render.promise;
+        if (!stopped) setFailed(undefined);
+      } finally {
+        p.cleanup();
+      }
+    }
+    draw(pdf).catch(() => {
+      if (!stopped) setFailed(page);
+    });
+    return () => {
+      stopped = true;
+      cancel();
+    };
+  }, [page, pdf]);
   function open() {
     const url = URL.createObjectURL(
       new Blob([file], { type: "application/pdf" }),
@@ -42,22 +80,24 @@ export function Preview({ file, pages }: { file: File; pages: number }) {
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
   return (
-    <aside>
+    <aside tabIndex={-1} aria-label="Podgląd dokumentu">
       <div className="row">
         <strong>Dokument</strong>
         <div className="actions">
           <button
             aria-label="Poprzednia strona"
-            disabled={page === 1}
-            onClick={() => setPage(page - 1)}
+            aria-disabled={page === 1}
+            onClick={() => setPage((n) => Math.max(1, n - 1))}
           >
             <ChevronLeft />
           </button>
-          {page} / {pages}
+          <span aria-live="polite">
+            {page} / {pages}
+          </span>
           <button
             aria-label="Następna strona"
-            disabled={page === pages}
-            onClick={() => setPage(page + 1)}
+            aria-disabled={page === pages}
+            onClick={() => setPage((n) => Math.min(pages, n + 1))}
           >
             <ChevronRight />
           </button>
@@ -66,11 +106,8 @@ export function Preview({ file, pages }: { file: File; pages: number }) {
           </button>
         </div>
       </div>
-      {failed ? (
-        <p>Otwórz PDF w nowej karcie, aby zobaczyć treść.</p>
-      ) : (
-        <canvas key={page} ref={canvas} aria-label={"Strona " + page} />
-      )}
+      {failed && <p>Otwórz PDF w nowej karcie, aby zobaczyć treść.</p>}
+      <canvas hidden={failed} ref={canvas} aria-label={"Strona " + page} />
     </aside>
   );
 }
