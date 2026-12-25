@@ -1,6 +1,6 @@
 # PDF Insight
 
-[Otwórz demo](https://wiktorkulas51.github.io/pdf-insight/) · [Dziennik pracy z AI](AI_LOG.md) · [GitHub Actions](https://github.com/Wiktorkulas51/pdf-insight/actions)
+[Otwórz demo](https://wiktorkulas51.github.io/pdf-insight/) · [Jak powstał projekt](docs/PROCESS.md) · [Dziennik pracy z AI](AI_LOG.md) · [GitHub Actions](https://github.com/Wiktorkulas51/pdf-insight/actions)
 
 Przeciągnij PDF albo kliknij **Wypróbuj na przykładzie**. Porównaj podsumowanie z oryginałem, sprawdź kwoty i daty w zakładce **Dane**, pobierz JSON. Przykład to [fikcyjna oferta](public/oferta.pdf) analizowana na żywo.
 
