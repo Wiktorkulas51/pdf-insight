@@ -8,16 +8,21 @@
     "build": "tsc && vite build",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "deploy:api": "wrangler deploy"
+    "deploy:api": "wrangler deploy",
+    "predev": "node scripts/ocr.mjs",
+    "prebuild": "node scripts/ocr.mjs"
   },
   "type": "module",
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource-variable/manrope": "^5.3.2",
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/pol": "^1.0.0",
     "lucide-react": "^1.96.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
