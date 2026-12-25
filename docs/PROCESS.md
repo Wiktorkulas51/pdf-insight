@@ -8,7 +8,7 @@ Od rozpoczęcia sesji do zakończenia testów ostatniej wersji aplikacji minęł
 
 ## Jak podzieliłem odpowiedzialność
 
-**Moje decyzje.** Powierzyłem koordynatorowi architekturę i UI/UX. Do pierwszej implementacji wybrałem Gemini Helium. Po uruchomieniu demo zleciłem osobny przegląd przypadków brzegowych i wydajności modelom Neon i Sol. Zależało mi na minimalistycznym interfejsie. Wskazałem do poprawy logo, reakcje na kursor i tło. Po pierwszej iteracji poprosiłem o rzeczywisty shader.
+**Moje decyzje.** Na co dzień pracuję głównie z modelami Claude, ale przy tym zadaniu miałem wyczerpane limity, dlatego skorzystałem z Codex i Gemini. Powierzyłem koordynatorowi architekturę i UI/UX. Do pierwszej implementacji wybrałem Gemini Helium. Po uruchomieniu demo zleciłem osobny przegląd przypadków brzegowych i wydajności modelom Neon i Sol. Zależało mi na minimalistycznym interfejsie. Wskazałem do poprawy logo, reakcje na kursor i tło. Po pierwszej iteracji poprosiłem o rzeczywisty shader.
 
 **Koordynator: GPT-6.3 Astra (Codex w T3 Code).** Wydzielił moduły, ustalił kontrakt danych i połączył wyniki. Wybrał lokalny OCR i Cloudflare Workers AI, zaimplementował interfejs, backend i wdrożenie. Dodał też odnośniki z wartości do stron PDF. Numery stron wynikają z wyszukiwania w odczytanym tekście. Model ich nie generuje.
 
@@ -50,4 +50,4 @@ Czasy według T3, 25 grudnia 2026 r., strefa Europe/Warsaw. Pierwsze dwa zadania
 
 Koordynator korzystał z czterech lokalnych zestawów instrukcji. `brain-knowledge` pomógł odszukać kontekst projektów, `pdf` ukierunkował kontrolę dokumentów, a `frontend-design` i `design-taste` posłużyły do pracy nad typografią, ruchem i układem. Podział zadań odbywał się bezpośrednio w T3 Code.
 
-Do odczytu załączników użyto PyMuPDF. Weryfikacja obejmowała 83 testy Vitest, TypeScript strict, ESLint, Prettier, build Vite i próby w Chrome przez Playwright. Wdrożenia frontendu obsługiwał GitHub Actions, a API publikowano przez Wrangler. Treść dokumentów w aplikacji analizuje Gemma 4 przez Workers AI. [CLAUDE.md](../CLAUDE.md) zawiera instrukcje do dalszej pracy. Na co dzień pracuję głównie z modelami Claude, ale przy tym zadaniu miałem wyczerpane limity, dlatego skorzystałem z Codex i Gemini. Claude Code nie uczestniczył w wykonaniu zadania.
+Do odczytu załączników użyto PyMuPDF. Weryfikacja obejmowała 83 testy Vitest, TypeScript strict, ESLint, Prettier, build Vite i próby w Chrome przez Playwright. Wdrożenia frontendu obsługiwał GitHub Actions, a API publikowano przez Wrangler. Treść dokumentów w aplikacji analizuje Gemma 4 przez Workers AI. [CLAUDE.md](../CLAUDE.md) zawiera instrukcje do dalszej pracy. Claude Code nie uczestniczył w wykonaniu zadania.
