@@ -176,7 +176,7 @@ function App() {
         <Result key={entry.created} entry={entry} file={file} />
       ) : (
         <>
-          <Paper />
+          <Paper drag={drag} paused={!!loading} />
           <main className="home">
             <h1 tabIndex={-1}>Przeanalizuj PDF</h1>
             <p className="lead">

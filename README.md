@@ -22,6 +22,12 @@ W zakładce **Dane** wybierz numer strony obok kwoty lub daty. Aplikacja wyszuku
 
 Podgląd korzysta z jednej instancji dokumentu PDF.js podczas zmiany stron. Zmiana strony anuluje poprzednie renderowanie. Zakładki obsługują strzałki oraz Home i End. Przełącznik w stopce pozwala wyłączyć zapisywanie następnych wyników. Preferencja pozostaje po przeładowaniu strony.
 
+## Animacja tła
+
+[Shader WebGL 2](src/components/paper.frag) oblicza kształt i cieniowanie warstw, reaguje na pozycję kursora oraz przeciąganie dokumentu. [Renderer](src/components/paperRenderer.ts) ogranicza rozdzielczość do około 1,25 mln pikseli i wstrzymuje animację na czas analizy oraz po ukryciu karty. Ustawienie ograniczenia ruchu pozostawia nieruchome tło. Przy braku WebGL działa wariant CSS.
+
+Przy działającym frontendzie `npm run test:paper` porównuje fragmenty ekranu w Chromium, sprawdza pauzę i wznowienie oraz dostęp do formularza bez WebGL. Test przechwytuje żądanie analizy lokalnie.
+
 ## Uruchomienie lokalne
 
 Wymagane Node.js 22.23+, npm i konto Cloudflare z Workers AI. W katalogu projektu uruchom:

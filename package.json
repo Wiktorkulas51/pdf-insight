@@ -12,7 +12,8 @@
     "predev": "node scripts/ocr.mjs",
     "prebuild": "node scripts/ocr.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "test:preview": "node scripts/preview.mjs"
+    "test:preview": "node scripts/preview.mjs",
+    "test:paper": "node scripts/paper.mjs"
   },
   "type": "module",
   "dependencies": {

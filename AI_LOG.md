@@ -30,3 +30,7 @@ Gemini 4 Neon przetestował w Chrome wcześniejszą wersję z podstawionym API. 
 - Niepoprawny zapis jednego wyniku blokował całą historię. Teraz każdy wpis jest walidowany oddzielnie. Przy zapisie aplikacja ponownie odczytuje listę oraz synchronizuje zmiany między kartami.
 - Pierwsza wersja wyszukiwarki zbyt szeroko wykluczała liczby poprzedzone inną liczbą. Test z numerem strony obok pięciocyfrowej kwoty ujawnił błąd. Ograniczono warunek do przypadków, w których liczba może być końcową grupą tysięcy.
 - Testy jednostkowe wykrywają niepełne odpowiedzi AI, uszkodzone strony, przypadki przerwania OCR i rozcięcia par znaków Unicode. Dostępność usługi oraz jakość podsumowania wymagają osobnej weryfikacji na żywo.
+
+## Tło WebGL
+
+Wcześniejsza wersja przesuwała gotowe krzywe SVG przy najechaniu na pole. Codex zastąpił je programem GLSL. W Chrome sprawdzono zmianę pikseli w kolejnych klatkach, zatrzymanie animacji podczas analizy, preferencję ograniczenia ruchu i dostęp do wyboru pliku bez WebGL.
