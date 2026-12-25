@@ -1,0 +1,17 @@
+{
+  "name": "pdf-insight-api",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "ai": { "binding": "AI" },
+  "vars": { "ORIGIN": "https://wiktorkulas51.github.io" },
+  "ratelimits": [
+    {
+      "name": "LIMIT",
+      "namespace_id": "25122601",
+      "simple": { "limit": 5, "period": 60 },
+    },
+  ],
+  "observability": { "enabled": false },
+}
