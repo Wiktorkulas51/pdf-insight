@@ -5,9 +5,35 @@ const supportedCurrencies: ReadonlySet<string> | null =
     ? new Set(Intl.supportedValuesOf("currency"))
     : null;
 
+// Intl omits some ISO 4217 fund, metal and accounting codes.
+const additionalCurrencyCodes = new Set(
+  "BOV CHE CHW CLF COU MXV USN UYI UYW VED XAU XBA XBB XBC XBD XPD XPT XAG XTS".split(
+    " ",
+  ),
+);
+const currencyNames =
+  supportedCurrencies === null
+    ? new Intl.DisplayNames("en", { type: "currency", fallback: "none" })
+    : null;
+
 function isSupportedCurrency(code: string): boolean {
-  return supportedCurrencies === null ? true : supportedCurrencies.has(code);
+  return (
+    code !== "XXX" &&
+    (additionalCurrencyCodes.has(code) ||
+      (supportedCurrencies?.has(code) ?? currencyNames?.of(code) !== undefined))
+  );
 }
+
+const isoLanguageCodes = new Set(
+  (
+    "aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br bs ca ce ch co cr cs cu cv cy " +
+    "da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz " +
+    "ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv " +
+    "mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu " +
+    "rm rn ro ru rw sa sc sd se sg si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty " +
+    "ug uk ur uz ve vi vo wa wo xh yi yo za zh zu"
+  ).split(" "),
+);
 
 const nonEmptyStringSchema = z
   .string()
@@ -28,12 +54,18 @@ export const isoDateSchema = z.iso.date({
 
 export const isoLanguageSchema = z
   .string()
-  .regex(/^[a-z]{2}$/, "Kod języka musi być zgodny z ISO 639-1 (np. pl, en).");
+  .refine(
+    (code) => isoLanguageCodes.has(code),
+    "Kod języka musi być zgodny z ISO 639-1 (np. pl, en).",
+  );
 
 export const isoCurrencySchema = z
   .string()
   .regex(/^[A-Z]{3}$/, "Kod waluty musi być zgodny z ISO 4217 (np. PLN, EUR).")
-  .refine(isSupportedCurrency, "Nieznany kod waluty ISO 4217.");
+  .refine(
+    (code) => /^[A-Z]{3}$/.test(code) && isSupportedCurrency(code),
+    "Nieznany kod waluty ISO 4217.",
+  );
 
 export const documentContentSchema = z.object({
   language: isoLanguageSchema,

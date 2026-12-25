@@ -210,7 +210,17 @@ describe("analysisSchema and contentSchema", () => {
       ).toBe(true);
     }
 
-    for (const invalidLang of ["PL", "pol", "en-US", "p", "", "12", " pl"]) {
+    for (const invalidLang of [
+      "zz",
+      "xx",
+      "PL",
+      "pol",
+      "en-US",
+      "p",
+      "",
+      "12",
+      " pl",
+    ]) {
       expect(
         analysisSchema.safeParse({
           ...base,
@@ -228,6 +238,7 @@ describe("analysisSchema and contentSchema", () => {
       { value: -500.25, currency: "EUR", context: "korekta" },
       { value: 199.99, currency: "USD", context: "subskrypcja" },
       { value: 42, currency: "GBP", context: "opłata" },
+      { value: 42, currency: "XAU", context: "złoto" },
       { value: 10, currency: "CHF", context: "prowizja" },
       { value: 100, currency: "CZK", context: "dostawa" },
     ]) {
